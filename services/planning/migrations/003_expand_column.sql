@@ -1,0 +1,2 @@
+ALTER TABLE savings_goals
+ALTER COLUMN name VARCHAR(150) NOT NULL;

@@ -1,0 +1,2 @@
+ALTER TABLE transactions
+ALTER COLUMN category VARCHAR(100) NOT NULL;
