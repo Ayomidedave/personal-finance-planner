@@ -1,4 +1,4 @@
-from datetime import date
+﻿from datetime import date
 
 from sqlalchemy import Date, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -12,7 +12,7 @@ class Budget(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     category: Mapped[str] = mapped_column(String(50), nullable=False)
     limit_amount: Mapped[float] = mapped_column(Float, nullable=False)
-    period: Mapped[str] = mapped_column(String(20), nullable=False)
+    period: Mapped[str] = mapped_column(String(30), nullable=False)
 
 
 class SavingsGoal(Base):
@@ -23,3 +23,4 @@ class SavingsGoal(Base):
     target_amount: Mapped[float] = mapped_column(Float, nullable=False)
     current_amount: Mapped[float] = mapped_column(Float, nullable=False)
     deadline: Mapped[date] = mapped_column(Date, nullable=False)
+
