@@ -1,24 +1,20 @@
 # Personal Finance Planner
 
-A simple monolithic personal finance application built for DevOps Individual Assignment 1.
-
-The application allows users to manage financial transactions, budgets, and savings goals through a FastAPI REST API.
+A containerised personal finance application developed for DevOps Individual Assignment 2. The application allows users to manage financial transactions, budgets, and savings goals through two independently running FastAPI services and a static web interface.
 
 ## Features
 
-The application contains two distinct backend feature domains:
-
-### 1. Transactions
+### Transactions Service
 
 Responsible for recording and retrieving financial transactions.
 
-* Create transactions
-* Retrieve transactions
+* Create and retrieve transactions
 * Calculate total income
 * Calculate total expenses
 * Calculate current balance
+* Store transaction data in its own SQL Server database
 
-### 2. Planning
+### Planning Service
 
 Responsible for financial planning.
 
@@ -26,41 +22,52 @@ Responsible for financial planning.
 * Calculate remaining budget
 * Determine whether a budget has been exceeded
 * Create and retrieve savings goals
-* Calculate savings progress
-* Calculate remaining savings
-* Determine whether a savings goal is completed
+* Calculate savings progress and remaining savings
+* Calculate budget spending using data retrieved from the Transactions service
+* Return saved budgets with a degraded status when the Transactions service is unavailable
+
+### Web Interface
+
+The static frontend allows users to:
+
+* Add and view transactions
+* Create and view budgets
+* Create and view savings goals
+* View budget spending information
 
 ## Architecture
 
-The application follows a modular monolith architecture.
+The application is split into two independently running backend services.
 
 ```text
-Client
-   |
-   v
-FastAPI Application
-   |
-   +-------------------+
-   |                   |
-   v                   v
-Transactions        Planning
-Domain              Domain
-   |                   |
-   +---------+---------+
-             |
-             v
-          SQLite
-          Database
+                    User's Browser
+                          |
+                          v
+                   Static Web UI
+                    Nginx :8080
+                          |
+               +----------+----------+
+               |                     |
+               v                     v
+       Transactions API        Planning API
+          :8001                    :8002
+               |                     |
+               v                     |
+       TransactionsDb                |
+                                     |
+                           HTTP request to
+                           Transactions API
+                                     |
+                                     v
+                              TransactionsDb
+
+       Both databases run on one local SQL Server
+       container, but have separate database users.
 ```
 
-The application runs as a single process while keeping the two feature domains separated into different modules.
+The Transactions service owns transaction data. The Planning service owns budgets and savings goals. Planning retrieves transaction information through the Transactions HTTP API rather than accessing its database directly.
 
-Each domain contains:
-
-* `models.py` — database models
-* `schemas.py` — API validation schemas
-* `service.py` — business logic
-* `router.py` — API endpoints
+The frontend is served independently using the official Nginx Alpine image. It communicates directly with both backend APIs.
 
 ## Technology Stack
 
@@ -68,284 +75,306 @@ Each domain contains:
 * FastAPI
 * Uvicorn
 * SQLAlchemy
-* SQLite
-* Pydantic
+* Microsoft SQL Server
+* pyodbc and ODBC Driver 18
+* httpx
+* Docker
+* Docker Compose
+* Nginx
 * pytest
 * pytest-cov
+* GitHub Actions
 * uv
 
 ## Project Structure
 
 ```text
 personal-finance-planner/
-│
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── database.py
-│   │
-│   ├── transactions/
-│   │   ├── __init__.py
-│   │   ├── models.py
-│   │   ├── schemas.py
-│   │   ├── service.py
-│   │   └── router.py
-│   │
-│   └── planning/
-│       ├── __init__.py
-│       ├── models.py
-│       ├── schemas.py
-│       ├── service.py
-│       └── router.py
-│
-├── tests/
-│   ├── test_transactions.py
-│   └── test_planning.py
-│
-├── ADR.md
-├── AI_USAGE.md
-├── README.md
-├── pyproject.toml
-├── uv.lock
-└── .gitignore
+|
+|-- app/                         # Original Assignment 1 monolith
+|-- tests/                       # Original Assignment 1 tests
+|
+|-- services/
+|   |-- transactions/
+|   |   |-- app/
+|   |   |-- tests/
+|   |   |-- migrations/
+|   |   |-- Dockerfile
+|   |   |-- pyproject.toml
+|   |   |-- openapi.yaml
+|   |
+|   |-- planning/
+|       |-- app/
+|       |-- tests/
+|       |-- migrations/
+|       |-- Dockerfile
+|       |-- pyproject.toml
+|       |-- openapi.yaml
+|
+|-- db/
+|   |-- init.sql
+|
+|-- ui/
+|   |-- index.html
+|   |-- style.css
+|   |-- config.js
+|   |-- app.js
+|
+|-- .github/
+|   |-- workflows/
+|       |-- ci.yml
+|
+|-- docker-compose.yml
+|-- system.yaml
+|-- system.schema.json
+|-- ADR.md
+|-- AI_USAGE.md
+|-- README.md
 ```
 
-## Setup
+## Prerequisites
 
-This project uses `uv` for Python environment and dependency management.
+Install the following before running the application:
 
-Clone the repository and enter the project directory:
+* Docker Desktop with Docker Compose
+* Git
+* Python 3.13 or later and uv (for running tests locally)
 
-```bash
-git clone <your-repository-url>
-cd personal-finance-planner
+Docker Desktop must be running before starting the application.
+
+## Environment Configuration
+
+The project uses a local `.env` file for database credentials. Create this file in the project root.
+
+It must define the following variables:
+
+```text
+MSSQL_SA_PASSWORD
+TRANSACTIONS_DB_PASSWORD
+PLANNING_DB_PASSWORD
 ```
 
-Install the dependencies:
+Use strong passwords that satisfy SQL Server password requirements. The Compose configuration uses these variables to initialise SQL Server and create separate database users.
 
-```bash
-uv sync
-```
+Do not commit `.env` or publish its credentials. The file is excluded through `.gitignore`.
 
 ## Running the Application
 
-Start the application with:
-
-```bash
-uv run python -m app.main
-```
-
-The application runs on port `8000` by default.
-
-Once running, the API can be accessed at:
-
-```text
-http://localhost:8000
-```
-
-FastAPI's interactive API documentation is available at:
-
-```text
-http://localhost:8000/docs
-```
-
-## Environment Variables
-
-The application supports two runtime environment variables.
-
-### PORT
-
-Controls the port used by the application.
-
-Default:
-
-```text
-8000
-```
-
-Example:
+From the project root, start the complete application:
 
 ```powershell
-$env:PORT="8080"
-uv run python -m app.main
+docker compose up -d --build
 ```
 
-### DATA_DIR
+Docker Compose starts:
 
-Controls the directory where the SQLite database is stored.
+* SQL Server
+* A one-off database initialisation container
+* Transactions service
+* Planning service
+* Nginx static web interface
 
-Default:
+The database initialisation container exits after successfully creating the databases and users. This is expected.
 
-```text
-.
-```
-
-The database file is:
-
-```text
-finance.db
-```
-
-For example:
+Check the running containers:
 
 ```powershell
-$env:DATA_DIR="data"
-uv run python -m app.main
+docker compose ps
 ```
 
-The application will create the directory if necessary.
+View service logs:
 
-## Database
+```powershell
+docker compose logs -f transactions
+docker compose logs -f planning
+```
 
-The application uses SQLite for persistent storage.
+## Accessing the Application
 
-The database contains three tables:
+| Component | Local URL |
+|---|---|
+| Web interface | http://localhost:8080 |
+| Transactions API | http://localhost:8001 |
+| Transactions API documentation | http://localhost:8001/docs |
+| Planning API | http://localhost:8002 |
+| Planning API documentation | http://localhost:8002/docs |
+| Transactions health check | http://localhost:8001/health |
+| Planning health check | http://localhost:8002/health |
 
-### `transactions`
+The frontend is available at `http://localhost:8080`.
 
-Stores financial transactions.
+## Database Architecture
 
-* `id`
-* `amount`
-* `type`
-* `category`
-* `description`
-* `date`
+A local SQL Server container hosts two separate databases.
 
-### `budgets`
+### TransactionsDb
 
-Stores spending limits.
+Owned by the Transactions service.
 
-* `id`
-* `category`
-* `limit_amount`
-* `period`
+Stores financial transactions in the `transactions` table.
 
-### `savings_goals`
+### PlanningDb
 
-Stores savings targets.
+Owned by the Planning service.
 
-* `id`
-* `name`
-* `target_amount`
-* `current_amount`
-* `deadline`
+Stores:
 
-The database file is named:
+* `budgets`
+* `savings_goals`
+
+Each service has its own SQL login and database user. The services use separate database connection strings supplied through the `DATABASE_URL` environment variable.
+
+Docker Compose uses a named volume to persist SQL Server data between container restarts.
+
+## Database Migrations
+
+Each backend service has its own versioned SQL migration scripts.
+
+Migration files are stored in:
 
 ```text
-finance.db
+services/transactions/migrations/
+services/planning/migrations/
 ```
 
-## Testing
+Each service maintains a `schema_migrations` table recording successfully applied migrations.
 
-Run the complete test suite with:
+During startup, the migration runner checks the recorded migration history and executes only migrations that have not already been applied.
 
-```bash
-uv run pytest
-```
+This supports repeatable startup and helps preserve existing records when database schemas are updated.
 
-The project currently contains **15 automated tests** covering both backend domains.
+## Inter-Service Communication
 
-## Test Coverage
-
-Run the coverage report with:
-
-```bash
-uv run pytest --cov=app --cov-report=term-missing
-```
-
-Latest result:
-
-```text
-15 passed
-98% total coverage
-```
-
-The coverage exceeds the assignment requirement of at least 70%.
-
-## API Endpoints
-
-### Transactions
-
-Create a transaction:
-
-```text
-POST /transactions/
-```
-
-Retrieve transactions:
+The Planning service retrieves transaction data from the Transactions service through:
 
 ```text
 GET /transactions/
 ```
 
-### Planning — Budgets
-
-Create a budget:
+The service URL is configured using:
 
 ```text
-POST /planning/budgets
+TRANSACTIONS_SERVICE_URL
 ```
 
-Retrieve budgets:
+The HTTP request has a three-second timeout.
+
+If the Transactions service is unavailable, the Planning service returns the saved budgets with a `degraded` status and explains that spending information cannot currently be calculated.
+
+This allows users to retrieve their saved planning data even when the Transactions service is unavailable.
+
+## API Endpoints
+
+### Transactions Service
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/transactions/` | Create a transaction |
+| GET | `/transactions/` | Retrieve transactions |
+| GET | `/health` | Check service and database health |
+
+### Planning Service
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/planning/budgets` | Create a budget |
+| GET | `/planning/budgets` | Retrieve budgets |
+| GET | `/planning/budgets/overview` | Retrieve budget spending overview |
+| POST | `/planning/savings-goals` | Create a savings goal |
+| GET | `/planning/savings-goals` | Retrieve savings goals |
+| GET | `/health` | Check service and database health |
+
+Interactive API documentation is available through the `/docs` endpoint of each service.
+
+OpenAPI specifications are stored in:
 
 ```text
-GET /planning/budgets
+services/transactions/openapi.yaml
+services/planning/openapi.yaml
 ```
 
-### Planning — Savings Goals
+## Testing
 
-Create a savings goal:
+Each service has its own automated test suite.
+
+Run the Transactions tests:
+
+```powershell
+cd services/transactions
+uv sync --group dev
+uv run pytest --cov=app.service --cov-report=term-missing --cov-fail-under=70
+```
+
+Run the Planning tests:
+
+```powershell
+cd ..\planning
+uv sync --group dev
+uv run pytest --cov=app.service --cov-report=term-missing --cov-fail-under=70
+```
+
+Both test suites use pytest and pytest-cov. The coverage threshold is enforced at 70%.
+
+## Continuous Integration
+
+GitHub Actions runs the CI workflow defined in:
 
 ```text
-POST /planning/savings-goals
+.github/workflows/ci.yml
 ```
 
-Retrieve savings goals:
+The workflow includes five jobs:
+
+1. Run Transactions service tests and check coverage.
+2. Run Planning service tests and check coverage.
+3. Validate `system.yaml` against the official JSON schema.
+4. Build both backend Docker images.
+5. Validate both OpenAPI specifications.
+
+The workflow runs on pushes to the configured branches and pull requests targeting `main`.
+
+## System Configuration
+
+The system architecture and deployment configuration are described in:
 
 ```text
-GET /planning/savings-goals
+system.yaml
 ```
 
-Interactive API documentation can be used to test these endpoints at `/docs`.
+The file defines the student identifier, application prefix, UI configuration, Azure resource names, service directories, environment variables, API dependencies, and migration locations.
 
-## Architecture Decisions
+The configuration is validated against:
 
-The main architectural decisions are documented in `ADR.md`.
+```text
+system.schema.json
+```
 
-The five decisions cover:
+## Architecture Decision Records
 
-1. FastAPI as the web framework
-2. Modular monolith architecture
-3. SQLite for persistence
-4. pytest and pytest-cov for testing
-5. Environment variables for runtime configuration
+Architectural decisions are documented in `ADR.md`.
+
+The document preserves the five original Assignment 1 decisions and adds five Assignment 2 decisions covering:
+
+1. Independent Transactions and Planning services.
+2. Separate SQL Server databases and users.
+3. Versioned SQL database migrations.
+4. HTTP communication and graceful degradation.
+5. Containerisation and separation of the static UI.
 
 ## AI Usage
 
-AI assistance was used during development for understanding assignment requirements, discussing implementation approaches, explaining technical concepts, reviewing implementation ideas, and helping with documentation.
+AI assistance was used during development for understanding requirements, discussing implementation approaches, explaining technical concepts, reviewing code and helping with documentation.
 
-A detailed record of AI usage is available in:
+A detailed record of AI assistance and its use is available in:
 
 ```text
 AI_USAGE.md
 ```
 
-## Assignment 1 Scope
+## Assignment 1 and Assignment 2
 
-This application intentionally remains a single-process monolith.
+The original Assignment 1 monolithic application remains in the root `app/` directory, with its original tests in `tests/`.
 
-The project does **not** include:
+Assignment 2 introduces the independently running services under `services/`, SQL Server persistence, database migrations, Docker Compose, a static frontend, OpenAPI specifications, and automated CI validation.
 
-* Dockerfile
-* Docker Compose
-* CI workflow
-* Infrastructure as Code
-* Redis
-* RabbitMQ
-* Celery
-* External managed database
-* Public deployment
-
-These technologies are outside the scope of this assignment and are intended for later DevOps work where appropriate.
+Cloud deployment is a separate remaining deployment task; the local Docker Compose environment is the current runnable implementation.

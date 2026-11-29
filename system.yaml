@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=./system.schema.json
+student: dadeakin.ieu2022
+prefix: dadeakin-ieu2022
+public_url: https://pending.invalid
+
+ui:
+  path: ui
+  storage_account: dadeakinieu2022ui
+  calls:
+    - transactions
+    - planning
+
+azure:
+  resource_group: rg-dadeakin-ieu2022
+  container_apps_environment: dadeakin-ieu2022-env
+  sql_server: dadeakin-ieu2022-sql
+  registry: ghcr.io/Ayomidedave
+
+services:
+  transactions:
+    description: Manages personal finance transactions.
+    path: services/transactions
+    openapi: services/transactions/openapi.yaml
+    port_default: 8000
+    health: /health
+    migrations: services/transactions/migrations
+    env:
+      PORT:
+        default: 8000
+        description: Port the service listens on.
+      DATABASE_URL:
+        secret: true
+        description: Connection string for the Transactions database.
+      UI_ORIGIN:
+        default: http://localhost:8080
+        description: Allowed browser origin for the static UI.
+      GIT_SHA:
+        default: development
+        description: Git commit SHA reported by the health endpoint.
+    azure:
+      container_app: dadeakin-ieu2022-transactions
+      sql_database: dadeakin-ieu2022-transactions-db
+
+  planning:
+    description: Manages budgets and savings goals.
+    path: services/planning
+    openapi: services/planning/openapi.yaml
+    port_default: 8000
+    health: /health
+    migrations: services/planning/migrations
+    env:
+      PORT:
+        default: 8000
+        description: Port the service listens on.
+      DATABASE_URL:
+        secret: true
+        description: Connection string for the Planning database.
+      UI_ORIGIN:
+        default: http://localhost:8080
+        description: Allowed browser origin for the static UI.
+      GIT_SHA:
+        default: development
+        description: Git commit SHA reported by the health endpoint.
+      TRANSACTIONS_SERVICE_URL:
+        default: http://transactions:8000
+        description: Base URL of the Transactions service.
+    calls:
+      - service: transactions
+        url_env: TRANSACTIONS_SERVICE_URL
+        endpoints:
+          - GET /transactions/
+        timeout_s: 3
+        on_failure: Returns saved budgets with a degraded status and explains that spending information is unavailable.
+    azure:
+      container_app: dadeakin-ieu2022-planning
+      sql_database: dadeakin-ieu2022-planning-db

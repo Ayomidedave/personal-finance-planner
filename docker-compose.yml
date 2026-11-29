@@ -1,0 +1,85 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/1433'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  db-init:
+    image: mcr.microsoft.com/mssql-tools:latest
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      TRANSACTIONS_DB_PASSWORD: ${TRANSACTIONS_DB_PASSWORD:?Set TRANSACTIONS_DB_PASSWORD in .env}
+      PLANNING_DB_PASSWORD: ${PLANNING_DB_PASSWORD:?Set PLANNING_DB_PASSWORD in .env}
+    volumes:
+      - ./db/init.sql:/scripts/init.sql:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        sed "s|__TRANSACTIONS_DB_PASSWORD__|$$TRANSACTIONS_DB_PASSWORD|g; s|__PLANNING_DB_PASSWORD__|$$PLANNING_DB_PASSWORD|g" /scripts/init.sql > /tmp/init.sql
+        for attempt in {1..20}; do
+          /opt/mssql-tools/bin/sqlcmd -S sqlserver -U sa -P "$$MSSQL_SA_PASSWORD" -C -l 5 -b -i /tmp/init.sql && exit 0
+          echo "SQL Server is not ready yet. Retrying..."
+          sleep 5
+        done
+        echo "Database initialization failed."
+        exit 1
+    restart: "no"
+
+  transactions:
+    build:
+      context: ./services/transactions
+      dockerfile: Dockerfile
+    environment:
+      PORT: 8000
+      DATABASE_URL: mssql+pyodbc://transactions_user:${TRANSACTIONS_DB_PASSWORD}@sqlserver:1433/TransactionsDb?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
+      UI_ORIGIN: http://localhost:8080
+      GIT_SHA: ${GIT_SHA:-development}
+    ports:
+      - "8001:8000"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  planning:
+    build:
+      context: ./services/planning
+      dockerfile: Dockerfile
+    environment:
+      PORT: 8000
+      DATABASE_URL: mssql+pyodbc://planning_user:${PLANNING_DB_PASSWORD}@sqlserver:1433/PlanningDb?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
+      UI_ORIGIN: http://localhost:8080
+      GIT_SHA: ${GIT_SHA:-development}
+      TRANSACTIONS_SERVICE_URL: http://transactions:8000
+    ports:
+      - "8002:8000"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  ui:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./ui:/usr/share/nginx/html:ro
+    depends_on:
+      - transactions
+      - planning
+
+volumes:
+  sqlserver_data:

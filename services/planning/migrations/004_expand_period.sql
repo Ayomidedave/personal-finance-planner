@@ -1,0 +1,2 @@
+ALTER TABLE dbo.budgets
+ALTER COLUMN period VARCHAR(30) NOT NULL;
