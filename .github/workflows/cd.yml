@@ -1,0 +1,45 @@
+﻿name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the exact commit tested by CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish Transactions image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/transactions
+          push: true
+          tags: ghcr.io/ayomidedave/personal-finance-planner-transactions:${{ github.event.workflow_run.head_sha }}
+
+      - name: Build and publish Planning image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./services/planning
+          push: true
+          tags: ghcr.io/ayomidedave/personal-finance-planner-planning:${{ github.event.workflow_run.head_sha }}
