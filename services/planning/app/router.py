@@ -1,3 +1,4 @@
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -32,6 +33,11 @@ def create_budget(
 @router.get("/budgets", response_model=list[BudgetResponse])
 def get_budgets(db: DbSession):
     return service.get_budgets(db)
+
+
+@router.get("/budgets/overview")
+def get_budget_overview(db: DbSession):
+    return service.get_budget_overview(db)
 
 
 @router.post("/savings-goals", response_model=SavingsGoalResponse)

@@ -20,11 +20,12 @@ RUN pip install --no-cache-dir \
     "fastapi>=0.142.2" \
     "sqlalchemy>=2.1.3" \
     "uvicorn>=0.54.0" \
-    "pyodbc>=5.2.0"
+    "pyodbc>=5.2.0" \
+    "httpx>=0.28.1"
 
 COPY app ./app
 COPY migrations ./migrations
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

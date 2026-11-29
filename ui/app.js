@@ -2,7 +2,10 @@ const transactionsApi = window.APP_CONFIG.TRANSACTIONS_API_URL;
 const planningApi = window.APP_CONFIG.PLANNING_API_URL;
 
 async function apiRequest(url, options = {}) {
-    const response = await fetch(url, options);
+    const response = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(5000)
+    });
 
     if (!response.ok) {
         const error = await response.text();
@@ -48,7 +51,7 @@ async function loadTransactions() {
 
         transactions.forEach(transaction => {
             createItem("transactions-list", [
-                `${transaction.type.toUpperCase()} — €${transaction.amount.toFixed(2)}`,
+                `${transaction.type.toUpperCase()} ï¿½ ï¿½${transaction.amount.toFixed(2)}`,
                 `${transaction.category}: ${transaction.description}`,
                 `Date: ${transaction.date}`
             ]);
@@ -76,7 +79,7 @@ async function loadBudgets() {
         budgets.forEach(budget => {
             createItem("budgets-list", [
                 budget.category,
-                `Limit: €${budget.limit_amount.toFixed(2)}`,
+                `Limit: ï¿½${budget.limit_amount.toFixed(2)}`,
                 `Period: ${budget.period}`
             ]);
         });
@@ -109,8 +112,8 @@ async function loadGoals() {
 
             createItem("goals-list", [
                 goal.name,
-                `Saved: €${goal.current_amount.toFixed(2)} of €${goal.target_amount.toFixed(2)}`,
-                `Remaining: €${remaining.toFixed(2)}`,
+                `Saved: ï¿½${goal.current_amount.toFixed(2)} of ï¿½${goal.target_amount.toFixed(2)}`,
+                `Remaining: ï¿½${remaining.toFixed(2)}`,
                 `Progress: ${progress.toFixed(1)}%`,
                 `Deadline: ${goal.deadline}`
             ]);

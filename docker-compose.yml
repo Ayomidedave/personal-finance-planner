@@ -45,6 +45,7 @@ services:
       context: ./services/transactions
       dockerfile: Dockerfile
     environment:
+      PORT: 8000
       DATABASE_URL: mssql+pyodbc://transactions_user:${TRANSACTIONS_DB_PASSWORD}@sqlserver:1433/TransactionsDb?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
       UI_ORIGIN: http://localhost:8080
       GIT_SHA: ${GIT_SHA:-development}
@@ -59,9 +60,11 @@ services:
       context: ./services/planning
       dockerfile: Dockerfile
     environment:
+      PORT: 8000
       DATABASE_URL: mssql+pyodbc://planning_user:${PLANNING_DB_PASSWORD}@sqlserver:1433/PlanningDb?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
       UI_ORIGIN: http://localhost:8080
       GIT_SHA: ${GIT_SHA:-development}
+      TRANSACTIONS_SERVICE_URL: http://transactions:8000
     ports:
       - "8002:8000"
     depends_on:

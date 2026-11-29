@@ -58,3 +58,49 @@ def calculate_savings_remaining(goal: SavingsGoal) -> float:
 
 def is_savings_goal_completed(goal: SavingsGoal) -> bool:
     return goal.current_amount >= goal.target_amount
+
+def get_budget_overview(db: Session) -> dict:
+    from app.clients import fetch_transactions
+
+    budgets = get_budgets(db)
+    transactions = fetch_transactions()
+
+    if transactions is None:
+        return {
+            "status": "degraded",
+            "message": "Transactions service is currently unavailable. Spending information could not be calculated.",
+            "budgets": [
+                {
+                    "category": budget.category,
+                    "limit_amount": budget.limit_amount,
+                    "spending": None,
+                    "remaining": None,
+                    "exceeded": None,
+                }
+                for budget in budgets
+            ],
+        }
+
+    overview = []
+
+    for budget in budgets:
+        spending = sum(
+            transaction["amount"]
+            for transaction in transactions
+            if transaction["type"] == "expense"
+            and transaction["category"].lower() == budget.category.lower()
+        )
+
+        overview.append({
+            "category": budget.category,
+            "limit_amount": budget.limit_amount,
+            "spending": spending,
+            "remaining": calculate_budget_remaining(budget, spending),
+            "exceeded": is_budget_exceeded(budget, spending),
+        })
+
+    return {
+        "status": "ok",
+        "message": "Budget overview calculated successfully.",
+        "budgets": overview,
+    }

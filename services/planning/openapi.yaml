@@ -1,0 +1,234 @@
+openapi: 3.1.0
+info:
+  title: Planning Service
+  description: Manages budgets and savings goals.
+  version: 1.0.0
+paths:
+  /planning/budgets:
+    get:
+      tags:
+      - Planning
+      summary: Get Budgets
+      operationId: get_budgets_planning_budgets_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/BudgetResponse'
+                type: array
+                title: Response Get Budgets Planning Budgets Get
+    post:
+      tags:
+      - Planning
+      summary: Create Budget
+      operationId: create_budget_planning_budgets_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetCreate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /planning/budgets/overview:
+    get:
+      tags:
+      - Planning
+      summary: Get Budget Overview
+      operationId: get_budget_overview_planning_budgets_overview_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /planning/savings-goals:
+    get:
+      tags:
+      - Planning
+      summary: Get Savings Goals
+      operationId: get_savings_goals_planning_savings_goals_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/SavingsGoalResponse'
+                type: array
+                title: Response Get Savings Goals Planning Savings Goals Get
+    post:
+      tags:
+      - Planning
+      summary: Create Savings Goal
+      operationId: create_savings_goal_planning_savings_goals_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavingsGoalCreate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsGoalResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /health:
+    get:
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    BudgetCreate:
+      properties:
+        category:
+          type: string
+          title: Category
+        limit_amount:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Limit Amount
+        period:
+          type: string
+          title: Period
+      type: object
+      required:
+      - category
+      - limit_amount
+      - period
+      title: BudgetCreate
+    BudgetResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        category:
+          type: string
+          title: Category
+        limit_amount:
+          type: number
+          title: Limit Amount
+        period:
+          type: string
+          title: Period
+      type: object
+      required:
+      - id
+      - category
+      - limit_amount
+      - period
+      title: BudgetResponse
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    SavingsGoalCreate:
+      properties:
+        name:
+          type: string
+          title: Name
+        target_amount:
+          type: number
+          exclusiveMinimum: 0.0
+          title: Target Amount
+        current_amount:
+          type: number
+          minimum: 0.0
+          title: Current Amount
+        deadline:
+          type: string
+          format: date
+          title: Deadline
+      type: object
+      required:
+      - name
+      - target_amount
+      - current_amount
+      - deadline
+      title: SavingsGoalCreate
+    SavingsGoalResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        target_amount:
+          type: number
+          title: Target Amount
+        current_amount:
+          type: number
+          title: Current Amount
+        deadline:
+          type: string
+          format: date
+          title: Deadline
+      type: object
+      required:
+      - id
+      - name
+      - target_amount
+      - current_amount
+      - deadline
+      title: SavingsGoalResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

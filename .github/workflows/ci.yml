@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main, assignment-2]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-transactions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/transactions
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Run tests with coverage
+        run: uv run pytest --cov=app.service --cov-report=term-missing --cov-fail-under=70
+
+  test-planning:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/planning
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Run tests with coverage
+        run: uv run pytest --cov=app.service --cov-report=term-missing --cov-fail-under=70
+
+  validate-system:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Validate system.yaml against official schema
+        run: |
+          python -m pip install pyyaml jsonschema
+          python -c "import yaml,json,jsonschema; data=yaml.safe_load(open('system.yaml',encoding='utf-8')); schema=json.load(open('system.schema.json',encoding='utf-8')); jsonschema.validate(data,schema); print('system.yaml is valid')"
+
+  build-images:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Transactions image
+        run: docker build -t transactions:ci ./services/transactions
+
+      - name: Build Planning image
+        run: docker build -t planning:ci ./services/planning
+
+  validate-openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install OpenAPI validator
+        run: python -m pip install pyyaml openapi-spec-validator
+
+      - name: Validate Transactions OpenAPI
+        run: python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('services/transactions/openapi.yaml', encoding='utf-8'))); print('Transactions OpenAPI is valid')"
+
+      - name: Validate Planning OpenAPI
+        run: python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('services/planning/openapi.yaml', encoding='utf-8'))); print('Planning OpenAPI is valid')"
